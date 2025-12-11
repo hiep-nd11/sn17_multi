@@ -1,0 +1,1 @@
+- với 1 ảnh đầu vào => cho qua qwen edit => 4 view ảnh => trellis_VGGT (reconviagen) => file 3D .ply
