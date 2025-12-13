@@ -11,7 +11,7 @@ import os
 import logging
 import time
 from io import BytesIO
-from typing import Optional, List
+from typing import Optional, List, AsyncGenerator
 from PIL import Image
 
 import torch
@@ -277,14 +277,26 @@ async def generate_model(
         if await check_cancelled():
             raise HTTPException(status_code=499, detail="Client disconnected")
         
+        # Prepare streaming response with chunks for better timing
+        buffer_size = len(buffer.getvalue())
+        buffer.seek(0)
+        
+        async def generate_chunks() -> AsyncGenerator[bytes, None]:
+            """Stream buffer in 1MB chunks"""
+            chunk_size = 1024 * 1024  # 1 MB
+            while chunk := buffer.read(chunk_size):
+                yield chunk
+        
         # Return result
         duration = time.time() - endpoint_start_time
         logger.info(f"[SUCCESS] Request completed in {duration:.2f}s")
+        logger.info(f"Streaming {buffer_size} bytes in chunks")
         
         return StreamingResponse(
-            buffer,
+            generate_chunks(),
             media_type="application/octet-stream",
             headers={
+                "Content-Length": str(buffer_size),
                 "Content-Disposition": f"attachment; filename=model_mv_{int(time.time())}.ply",
                 "X-Processing-Time": f"{duration:.2f}s"
             }
